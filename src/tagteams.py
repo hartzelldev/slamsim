@@ -150,19 +150,23 @@ def get_active_members_status(member_names):
                 return False
     return True
 
-def update_tagteam_record(team_name, result):
-    """Updates a tag team's win/loss/draw record."""
+def update_tagteam_record(team_name, result, delta=1):
+    """
+    Updates a tag team's win/loss/draw record.
+    Use delta=-1 to reverse a previously applied result. Stats never go below 0.
+    """
+    field = {'Win': 'Wins', 'Loss': 'Losses', 'Draw': 'Draws'}.get(result)
     all_tagteams = load_tagteams()
     team_found = False
     for team in all_tagteams:
         if team['Name'] == team_name:
             team_found = True
-            if result == 'Win':
-                team['Wins'] = str(int(team.get('Wins', 0)) + 1)
-            elif result == 'Loss':
-                team['Losses'] = str(int(team.get('Losses', 0)) + 1)
-            elif result == 'Draw':
-                team['Draws'] = str(int(team.get('Draws', 0)) + 1)
+            if field:
+                try:
+                    current = int(team.get(field, 0) or 0)
+                except (TypeError, ValueError):
+                    current = 0
+                team[field] = str(max(0, current + delta))
             break
     if team_found:
         save_tagteams(all_tagteams)

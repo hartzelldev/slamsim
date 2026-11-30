@@ -95,21 +95,32 @@ def delete_wrestler(name):
         return True
     return False
 
-def update_wrestler_record(wrestler_name, match_class, result):
-    """Updates a wrestler's win/loss/draw record for a given match type."""
+def update_wrestler_record(wrestler_name, match_class, result, delta=1):
+    """
+    Updates a wrestler's win/loss/draw record for a given match type.
+    Use delta=-1 to reverse a previously applied result. Stats never go below 0.
+    """
+    result_suffixes = {'Win': 'Wins', 'Loss': 'Losses', 'Draw': 'Draws'}
+    if match_class == 'singles':
+        prefix = 'Singles_'
+    elif match_class in ['tag', 'other', 'battle_royal']:
+        prefix = 'Tag_'
+    else:
+        prefix = None
+    suffix = result_suffixes.get(result)
+
     all_wrestlers = load_wrestlers()
     wrestler_found = False
     for wrestler in all_wrestlers:
         if wrestler['Name'] == wrestler_name:
             wrestler_found = True
-            if match_class == 'singles':
-                if result == 'Win': wrestler['Singles_Wins'] = str(int(wrestler.get('Singles_Wins', 0)) + 1)
-                elif result == 'Loss': wrestler['Singles_Losses'] = str(int(wrestler.get('Singles_Losses', 0)) + 1)
-                elif result == 'Draw': wrestler['Singles_Draws'] = str(int(wrestler.get('Singles_Draws', 0)) + 1)
-            elif match_class in ['tag', 'other', 'battle_royal']:
-                if result == 'Win': wrestler['Tag_Wins'] = str(int(wrestler.get('Tag_Wins', 0)) + 1)
-                elif result == 'Loss': wrestler['Tag_Losses'] = str(int(wrestler.get('Tag_Losses', 0)) + 1)
-                elif result == 'Draw': wrestler['Tag_Draws'] = str(int(wrestler.get('Tag_Draws', 0)) + 1)
+            if prefix and suffix:
+                field = f'{prefix}{suffix}'
+                try:
+                    current = int(wrestler.get(field, 0) or 0)
+                except (TypeError, ValueError):
+                    current = 0
+                wrestler[field] = str(max(0, current + delta))
             break
     if wrestler_found: save_wrestlers(all_wrestlers)
     return wrestler_found

@@ -2,6 +2,10 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 from src.events import load_events, get_event_by_name, add_event, update_event, delete_event, save_event_summary
 from src.segments import load_segments, get_match_by_id, _get_all_wrestlers_involved, _get_all_tag_teams_involved, _slugify, delete_all_segments_for_event, load_summary_content, load_matches
 from src.wrestlers import update_wrestler_record
+from src.record_ledger import (
+    load_ledger, save_ledger, delete_ledger, new_ledger, reverse_ledger,
+    record_wrestler_result, record_team_result
+)
 from src.tagteams import load_tagteams, update_tagteam_record, get_tagteam_by_name
 from src.belts import get_belt_by_name, process_championship_change, update_reign_in_history, load_history_for_belt
 from src.prefs import load_preferences, save_preferences # Import save_preferences
@@ -144,6 +148,7 @@ def delete_event_route(event_name):
         return redirect(url_for('events.list_events'))
     if delete_event(event_name):
         delete_all_segments_for_event(event_name)
+        delete_ledger(_slugify(event_name))
         flash(f"Event '{event_name}' and its segments deleted successfully!", 'success')
     else:
         flash(f"Failed to delete event '{event_name}'.", 'danger')
@@ -177,35 +182,54 @@ def finalize_event(event_name):
         prefs = load_preferences() # Load prefs for template
         return render_template('booker/events/form.html', event=event, segments=segments, status_options=STATUS_OPTIONS, original_name=event_name, event_warnings=event_warnings, prefs=prefs)
 
+    # Reverse anything applied by a previous finalization of this event so that
+    # un-finalizing and re-finalizing never double-counts records.
+    previous_ledger = load_ledger(sluggified_name)
+    previous_belt_match_ids = list(previous_ledger.get('belt_match_ids', []))
+    reverse_ledger(previous_ledger)
+    ledger = new_ledger()
+    ledger['belt_match_ids'] = previous_belt_match_ids
+    save_ledger(sluggified_name, ledger)
+
     all_tagteams = load_tagteams()
     for segment in segments:
         if segment.get('type') == 'Match' and segment.get('match_id'):
-            match = get_match_by_id(_slugify(event_name), segment['match_id'])
+            match_id = segment['match_id']
+            match = get_match_by_id(sluggified_name, match_id)
             if not match: continue
+            team_results = match.get('team_results', {})
+            individual_results = match.get('individual_results', {})
+            recorded_wrestlers = set() # Wrestlers already recorded via a registered tag team
             all_teams_in_match = _get_all_tag_teams_involved(match.get('sides', []), all_tagteams)
             for team_name in all_teams_in_match:
-                team_result = match['team_results'].get(team_name)
+                team_result = team_results.get(team_name)
                 if team_result:
-                    update_tagteam_record(team_name, team_result)
+                    record_team_result(sluggified_name, ledger, team_name, team_result)
                     team_data = get_tagteam_by_name(team_name)
                     if team_data and team_data.get('Members'):
                         for member_name in team_data['Members']: # team_data['Members'] is already a list
-                            update_wrestler_record(member_name, 'tag', team_result)
+                            if member_name in recorded_wrestlers:
+                                continue
+                            record_wrestler_result(sluggified_name, ledger, member_name, 'tag', team_result)
+                            recorded_wrestlers.add(member_name)
             all_wrestlers_in_match = _get_all_wrestlers_involved(match.get('sides', []))
             match_class = match.get('match_class') # Get match_class once
             for wrestler_name in all_wrestlers_in_match:
-                result = match['individual_results'].get(wrestler_name)
+                result = individual_results.get(wrestler_name)
                 if result:
+                    # Registered tag team members were already recorded above using their team's result.
+                    # Every other wrestler (including those not in a registered tag team) is recorded
+                    # here using their own individual result, for all match classes.
                     record_match_class = None
-                    if match_class == 'singles':
-                        record_match_class = 'singles'
-                    # For 'tag' matches, individual wrestler records are updated via the tag team processing block.
-                    # For 'battle_royal' or 'other' match classes, individual records are not updated here.
+                    if wrestler_name not in recorded_wrestlers and match_class in ('singles', 'tag', 'other', 'battle_royal'):
+                        record_match_class = match_class
                     
                     if record_match_class:
-                        update_wrestler_record(wrestler_name, record_match_class, result)
+                        record_wrestler_result(sluggified_name, ledger, wrestler_name, record_match_class, result)
+                        recorded_wrestlers.add(wrestler_name)
             belt_name = match.get('match_championship')
-            if belt_name:
+            # Title changes cannot be reversed, so each championship match is only processed once.
+            if belt_name and match_id not in ledger['belt_match_ids']:
                 belt = get_belt_by_name(belt_name)
                 winning_side_idx = match.get('winning_side_index', -1)
                 if belt and belt['Status'] == 'Active' and winning_side_idx != -1:
@@ -218,7 +242,9 @@ def finalize_event(event_name):
                         if winning_teams: winner_name = winning_teams[0]
                     if winner_name and belt.get('Current_Holder') != winner_name:
                         process_championship_change(belt, winner_name, event['Date'])
+                        ledger['belt_match_ids'].append(match_id)
                     elif winner_name and belt.get('Current_Holder') == winner_name:
+                        ledger['belt_match_ids'].append(match_id)
                         history = load_history_for_belt(belt['ID'])
                         for reign in history:
                             if reign.get('Champion_Name') == belt['Current_Holder'] and not reign.get('Date_Lost'):
@@ -226,6 +252,10 @@ def finalize_event(event_name):
                                 update_reign_in_history(reign['Reign_ID'], reign)
                                 break
     
+    save_ledger(sluggified_name, ledger)
+    if previous_belt_match_ids:
+        flash('Championship changes from the previous finalization were not reprocessed.', 'info')
+
     # Generate consolidated event summary
     prefs = load_preferences()
     summary_parts = []
