@@ -1,4 +1,4 @@
-# SlamSim! Development History
+# SlamSim! Changelog
 
 This document tracks the major changes, new features, and bug fixes for SlamSim!.
 
@@ -6,10 +6,18 @@ This document tracks the major changes, new features, and bug fixes for SlamSim!
 
 ## v0.12 Beta
 
+### enhancements
+- Refactored 'data/' and 'includes/' path resolution through centralized helpers in system.py to support PyInstaller builds alongside standard source execution.
+- Updated modules across 'src/' to resolve file paths consistently instead of relying on module-relative file path lookups. 
+
 ### Bug Fixes (In progress)
 
 - Fixed a bug where some singles wrestlers in tag-team matches weren't getting wins/losses/draws recorded.
 - Fixed a bug that could allow wins/losses/draws to be recorded more than once for a single event.
+
+### Trivial
+
+- Renamed 'HISTORY.md' to 'CHANGELOG.md.'
 
 
 ## v0.11.1 Beta (2026-10-07)
