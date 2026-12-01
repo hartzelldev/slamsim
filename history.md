@@ -4,6 +4,14 @@ This document tracks the major changes, new features, and bug fixes for SlamSim!
 
 ---
 
+## v0.12 Beta
+
+### Bug Fixes (In progress)
+
+- Fixed a bug where some singles wrestlers in tag-team matches weren't getting wins/losses/draws recorded.
+- Fixed a bug that could allow wins/losses/draws to be recorded more than once for a single event.
+
+
 ## v0.11.1 Beta (2026-10-07)
 
 ### Bug Fixes
