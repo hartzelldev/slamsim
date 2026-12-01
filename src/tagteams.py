@@ -1,5 +1,9 @@
 import json
 import os
+import random
+import re
+import string
+import unicodedata
 from src.system import get_data_path
 from src.wrestlers import get_wrestler_by_name
 
@@ -68,6 +72,28 @@ def save_tagteams(tagteams_list):
     with open(filepath, 'w', encoding='utf-8') as f:
         json.dump(tagteams_to_save, f, indent=4)
 
+def _slugify(value, fallback='tagteam'):
+    """Normalizes string, converts to lowercase, removes non-alphanumeric, converts spaces/runs to hyphens."""
+    if not value:
+        return fallback
+    value = unicodedata.normalize('NFKD', str(value)).encode('ascii', 'ignore').decode('ascii')
+    value = re.sub(r'[^\w\s-]', '', value.lower())
+    slug = re.sub(r'[-\s]+', '-', value).strip('-')
+    return slug if slug else fallback
+
+def generate_tagteam_id(name, tagteams=None):
+    """Generates a unique tag team ID in the format t_<slug>-<random>."""
+    if tagteams is None:
+        tagteams = load_tagteams()
+    existing_ids = {tt.get('ID') for tt in tagteams if tt.get('ID')}
+    slug = _slugify(name, fallback='tagteam')
+    
+    while True:
+        rand_suffix = ''.join(random.choices(string.ascii_lowercase + string.digits, k=4))
+        new_id = f"t_{slug}-{rand_suffix}"
+        if new_id not in existing_ids:
+            return new_id
+
 def get_tagteam_by_name(name, tagteams=None):
     """Retrieves a single tag-team by its name."""
     if not name:
@@ -109,6 +135,8 @@ def find_tagteam(identifier=None, team_id=None, name=None, tagteams=None):
 def add_tagteam(tagteam_data):
     """Adds a new tag-team to the list."""
     tagteams = load_tagteams()
+    if 'ID' not in tagteam_data or not tagteam_data['ID']:
+        tagteam_data['ID'] = generate_tagteam_id(tagteam_data.get('Name'), tagteams=tagteams)
     tagteams.append(tagteam_data)
     save_tagteams(tagteams)
 

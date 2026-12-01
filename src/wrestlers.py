@@ -1,5 +1,9 @@
 import json
 import os
+import random
+import re
+import string
+import unicodedata
 from src.system import get_data_path
 
 def _get_list_from_data_field(data_field):
@@ -59,6 +63,28 @@ def save_wrestlers(wrestlers_list):
     with open(file_path, 'w', encoding='utf-8') as f:
         json.dump(wrestlers_to_save, f, indent=4)
 
+def _slugify(value, fallback='wrestler'):
+    """Normalizes string, converts to lowercase, removes non-alphanumeric, converts spaces/runs to hyphens."""
+    if not value:
+        return fallback
+    value = unicodedata.normalize('NFKD', str(value)).encode('ascii', 'ignore').decode('ascii')
+    value = re.sub(r'[^\w\s-]', '', value.lower())
+    slug = re.sub(r'[-\s]+', '-', value).strip('-')
+    return slug if slug else fallback
+
+def generate_wrestler_id(name, wrestlers=None):
+    """Generates a unique wrestler ID in the format w_<slug>-<random>."""
+    if wrestlers is None:
+        wrestlers = load_wrestlers()
+    existing_ids = {w.get('ID') for w in wrestlers if w.get('ID')}
+    slug = _slugify(name, fallback='wrestler')
+    
+    while True:
+        rand_suffix = ''.join(random.choices(string.ascii_lowercase + string.digits, k=4))
+        new_id = f"w_{slug}-{rand_suffix}"
+        if new_id not in existing_ids:
+            return new_id
+
 def get_wrestler_by_name(name, wrestlers=None):
     """Retrieves a wrestler by their unique name."""
     if not name:
@@ -102,6 +128,8 @@ def add_wrestler(wrestler_data):
     wrestlers = load_wrestlers()
     if any(w.get('Name') == wrestler_data.get('Name') for w in wrestlers):
         return False
+    if 'ID' not in wrestler_data or not wrestler_data['ID']:
+        wrestler_data['ID'] = generate_wrestler_id(wrestler_data.get('Name'), wrestlers=wrestlers)
     wrestlers.append(wrestler_data)
     save_wrestlers(wrestlers)
     return True
