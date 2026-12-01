@@ -1,7 +1,6 @@
 import json
 import os
-
-WRESTLERS_FILE_RELATIVE_TO_ROOT = 'data/wrestlers.json'
+from src.system import get_data_path
 
 def _get_list_from_data_field(data_field):
     """
@@ -16,8 +15,7 @@ def _get_list_from_data_field(data_field):
 
 def _get_wrestlers_file_path():
     """Constructs the absolute path to the wrestlers data file."""
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    return os.path.join(project_root, WRESTLERS_FILE_RELATIVE_TO_ROOT)
+    return get_data_path('wrestlers.json')
 
 def load_wrestlers():
     """Loads wrestler data from the JSON file and ensures 'Name' is a string."""

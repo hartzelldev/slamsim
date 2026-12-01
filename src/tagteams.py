@@ -1,8 +1,7 @@
 import json
 import os
+from src.system import get_data_path
 from src.wrestlers import get_wrestler_by_name
-
-TAGTEAMS_FILE_RELATIVE_TO_ROOT = 'data/tagteams.json'
 
 def _get_members_list_from_team_data(team_data):
     """
@@ -29,8 +28,7 @@ def _get_list_from_data_field(data_field):
 
 def _get_tagteams_file_path():
     """Constructs the absolute path to the tagteams data file."""
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    return os.path.join(project_root, TAGTEAMS_FILE_RELATIVE_TO_ROOT)
+    return get_data_path('tagteams.json')
 
 def load_tagteams():
     """Loads tag-team data from the JSON file and ensures 'Members' is a string."""

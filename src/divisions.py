@@ -1,13 +1,12 @@
 import json
 import os
+from src.system import get_data_path
 from src.wrestlers import load_wrestlers
 from src.tagteams import load_tagteams
 
-DIVISIONS_FILE_RELATIVE_TO_ROOT = 'data/divisions.json'
-
 def _get_divisions_file_path():
     """Constructs the absolute path to the divisions JSON file."""
-    return os.path.join(os.getcwd(), DIVISIONS_FILE_RELATIVE_TO_ROOT)
+    return get_data_path('divisions.json')
 
 def load_divisions():
     """Loads all divisions from the JSON file."""

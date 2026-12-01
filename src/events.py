@@ -1,16 +1,11 @@
 import json
 import os
+from src.system import get_data_path
 from src.segments import _slugify, _get_segments_file_path, load_segments, delete_summary_file
-
-EVENTS_FILE_RELATIVE_TO_ROOT = 'data/events.json'
 
 def _get_events_file_path():
     """Constructs the absolute path to the events JSON file."""
-    # Assumes the script is run from the project root or src directory
-    current_dir = os.path.dirname(__file__)
-    # Go up one level from 'src' to the project root, then into 'data'
-    project_root = os.path.abspath(os.path.join(current_dir, os.pardir))
-    return os.path.join(project_root, EVENTS_FILE_RELATIVE_TO_ROOT)
+    return get_data_path('events.json')
 
 def load_events():
     """Loads events from the JSON file."""
@@ -98,10 +93,9 @@ def load_event_summary_content(relative_summary_path):
     """Loads the content of a consolidated event summary file."""
     if not relative_summary_path:
         return ""
-    
-    current_dir = os.path.dirname(__file__)
-    project_root = os.path.abspath(os.path.join(current_dir, os.pardir))
-    file_path = os.path.join(project_root, relative_summary_path)
+
+    filename = os.path.basename(relative_summary_path)
+    file_path = get_data_path('events', filename)
 
     if not os.path.exists(file_path):
         return ""
@@ -110,15 +104,8 @@ def load_event_summary_content(relative_summary_path):
 
 def save_event_summary(event_slug, content):
     """Saves the consolidated event summary to a Markdown file."""
-    current_dir = os.path.dirname(__file__)
-    project_root = os.path.abspath(os.path.join(current_dir, os.pardir))
-    
-    # The directory for event-specific data files (e.g., segments, matches, summaries)
-    event_data_dir = os.path.join(project_root, 'data', 'events')
-    os.makedirs(event_data_dir, exist_ok=True)
-    
     filename = f'{event_slug}_summary.md'
-    file_path = os.path.join(event_data_dir, filename)
+    file_path = get_data_path('events', filename)
     
     with open(file_path, 'w', encoding='utf-8') as f:
         f.write(content)

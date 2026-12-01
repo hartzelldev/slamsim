@@ -1,19 +1,15 @@
 import json
 import os
 import datetime # Import datetime
-
-PREFS_FILE = 'data/prefs.json'
-FAN_HOME_CUSTOM_TEXT_FILE = 'data/fan_league_home_custom_text.md'
+from src.system import get_data_path
 
 def _get_prefs_file_path():
     """Constructs the absolute path to the preferences file."""
-    # Assuming data/prefs.json is relative to the project root
-    # For now, it's relative to where the app is run from, adjust if needed.
-    return os.path.join(os.getcwd(), PREFS_FILE)
+    return get_data_path('prefs.json')
 
 def _get_fan_home_custom_text_file_path():
     """Constructs the absolute path to the fan home custom text file."""
-    return os.path.join(os.getcwd(), FAN_HOME_CUSTOM_TEXT_FILE)
+    return get_data_path('fan_league_home_custom_text.md')
 
 def load_fan_home_custom_text():
     """Loads the custom text for the fan mode homepage."""

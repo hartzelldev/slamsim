@@ -2,21 +2,17 @@ import json
 import os
 import uuid
 from datetime import datetime
+from src.system import get_data_path
 from src.wrestlers import load_wrestlers, save_wrestlers
 from src.tagteams import load_tagteams, save_tagteams
 
-BELTS_FILE_RELATIVE_TO_ROOT = 'data/belts.json'
-BELT_HISTORY_FILE_RELATIVE_TO_ROOT = 'data/belt_history.json'
-
 def _get_belts_file_path():
     """Constructs the absolute path to the belts JSON file."""
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    return os.path.join(project_root, BELTS_FILE_RELATIVE_TO_ROOT)
+    return get_data_path('belts.json')
 
 def _get_belt_history_file_path():
     """Constructs the absolute path to the belt history JSON file."""
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    return os.path.join(project_root, BELT_HISTORY_FILE_RELATIVE_TO_ROOT)
+    return get_data_path('belt_history.json')
 
 def load_belts():
     """Loads all belts from the JSON file."""

@@ -2,15 +2,13 @@ import json
 import os
 import uuid
 from datetime import datetime
+from src.system import get_data_path, get_includes_path
 
-NEWS_FILE_RELATIVE_TO_ROOT = 'data/news.json'
 NEWS_DATE_FORMAT = '%Y-%m-%d'
 
 def _get_news_file_path():
     """Constructs the absolute path to the news data file."""
-    # This assumes the script is run from the project root or src directory
-    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(project_root, NEWS_FILE_RELATIVE_TO_ROOT)
+    return get_data_path('news.json')
 
 def load_news_posts():
     """Loads all news posts from the JSON file."""
@@ -30,7 +28,7 @@ def load_news_posts():
             # This logic can be removed after migration
             try:
                 # Assuming content files are in 'includes/news/'
-                content_file_path = os.path.join(os.path.dirname(file_path), '../includes/news/', post['Content_File'])
+                content_file_path = get_includes_path('news', post['Content_File'])
                 with open(content_file_path, 'r', encoding='utf-8') as cf:
                     post['Content'] = cf.read()
             except FileNotFoundError:
