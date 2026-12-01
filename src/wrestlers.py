@@ -109,11 +109,12 @@ def add_wrestler(wrestler_data):
 def update_wrestler(original_name, updated_data):
     """Updates an existing wrestler's data."""
     wrestlers = load_wrestlers()
-    index_to_update = next((i for i, w in enumerate(wrestlers) if w.get('Name') == original_name), -1)
+    index_to_update = next((i for i, w in enumerate(wrestlers) if w.get('Name') == original_name or w.get('ID') == original_name), -1)
     if index_to_update != -1:
-        if original_name != updated_data.get('Name') and any(w.get('Name') == updated_data.get('Name') for w in wrestlers):
-            return False
         existing_wrestler = wrestlers[index_to_update]
+        new_name = updated_data.get('Name')
+        if new_name and new_name != existing_wrestler.get('Name') and any(w.get('Name') == new_name for i, w in enumerate(wrestlers) if i != index_to_update):
+            return False
         if 'ID' in existing_wrestler and 'ID' not in updated_data:
             updated_data['ID'] = existing_wrestler['ID']
         wrestlers[index_to_update] = updated_data
@@ -122,9 +123,9 @@ def update_wrestler(original_name, updated_data):
     return False
 
 def delete_wrestler(name):
-    """Deletes a wrestler by their unique name."""
+    """Deletes a wrestler by their unique name or ID."""
     wrestlers = load_wrestlers()
-    wrestlers_after = [w for w in wrestlers if w.get('Name') != name]
+    wrestlers_after = [w for w in wrestlers if w.get('Name') != name and w.get('ID') != name]
     if len(wrestlers_after) < len(wrestlers):
         save_wrestlers(wrestlers_after)
         return True

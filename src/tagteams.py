@@ -116,7 +116,7 @@ def update_tagteam(original_name, updated_data):
     """Updates an existing tag-team's data."""
     tagteams = load_tagteams()
     for i, tt in enumerate(tagteams):
-        if tt['Name'] == original_name:
+        if tt.get('Name') == original_name or tt.get('ID') == original_name:
             if 'ID' in tt and 'ID' not in updated_data:
                 updated_data['ID'] = tt['ID']
             tagteams[i] = updated_data
@@ -124,8 +124,8 @@ def update_tagteam(original_name, updated_data):
     save_tagteams(tagteams)
 
 def delete_tagteam(name):
-    """Deletes a tag-team by its name."""
-    tagteams = [tt for tt in load_tagteams() if tt['Name'] != name]
+    """Deletes a tag-team by its name or ID."""
+    tagteams = [tt for tt in load_tagteams() if tt.get('Name') != name and tt.get('ID') != name]
     save_tagteams(tagteams)
 
 def get_wrestler_names():
