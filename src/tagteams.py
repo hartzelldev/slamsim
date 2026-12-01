@@ -135,12 +135,12 @@ def get_wrestler_names():
 
 def _calculate_tagteam_weight(member_names):
     """Calculates the combined weight of tag team members."""
-    from src.wrestlers import load_wrestlers # Import here to avoid circular dependency
+    from src.wrestlers import find_wrestler, load_wrestlers # Import here to avoid circular dependency
     all_wrestlers = load_wrestlers()
     total_weight = 0
     for member_name in member_names:
         if member_name:
-            wrestler = next((w for w in all_wrestlers if w['Name'] == member_name), None)
+            wrestler = find_wrestler(identifier=member_name, wrestlers=all_wrestlers)
             if wrestler:
                     # Extract only numeric part if weight includes units (e.g., "250 lbs")
                     # Ensure weight is treated as an integer for calculation
@@ -177,9 +177,10 @@ def recalculate_all_tagteam_weights():
 
 def get_active_members_status(member_names):
     """Checks if all specified members are active."""
+    from src.wrestlers import find_wrestler
     for member_name in member_names:
         if member_name:
-            wrestler = get_wrestler_by_name(member_name)
+            wrestler = find_wrestler(identifier=member_name)
             if wrestler and wrestler.get('Status') != 'Active':
                 return False
     return True
@@ -193,7 +194,7 @@ def update_tagteam_record(team_name, result, delta=1):
     all_tagteams = load_tagteams()
     team_found = False
     for team in all_tagteams:
-        if team['Name'] == team_name:
+        if team.get('Name') == team_name or team.get('ID') == team_name:
             team_found = True
             if field:
                 try:

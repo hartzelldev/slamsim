@@ -147,7 +147,7 @@ def update_wrestler_record(wrestler_name, match_class, result, delta=1):
     all_wrestlers = load_wrestlers()
     wrestler_found = False
     for wrestler in all_wrestlers:
-        if wrestler['Name'] == wrestler_name:
+        if wrestler.get('Name') == wrestler_name or wrestler.get('ID') == wrestler_name:
             wrestler_found = True
             if prefix and suffix:
                 field = f'{prefix}{suffix}'
@@ -164,7 +164,7 @@ def update_wrestler_team_affiliation(wrestler_name, team_name):
     """Sets or clears a wrestler's team affiliation."""
     all_wrestlers = load_wrestlers()
     for wrestler in all_wrestlers:
-        if wrestler['Name'] == wrestler_name:
+        if wrestler.get('Name') == wrestler_name or wrestler.get('ID') == wrestler_name:
             wrestler['Team'] = team_name
             break
     save_wrestlers(all_wrestlers)
