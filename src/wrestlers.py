@@ -59,9 +59,43 @@ def save_wrestlers(wrestlers_list):
     with open(file_path, 'w', encoding='utf-8') as f:
         json.dump(wrestlers_to_save, f, indent=4)
 
-def get_wrestler_by_name(name):
+def get_wrestler_by_name(name, wrestlers=None):
     """Retrieves a wrestler by their unique name."""
-    return next((w for w in load_wrestlers() if w.get('Name') == name), None)
+    if not name:
+        return None
+    if wrestlers is None:
+        wrestlers = load_wrestlers()
+    return next((w for w in wrestlers if w.get('Name') == name), None)
+
+def get_wrestler_by_id(wrestler_id, wrestlers=None):
+    """Retrieves a wrestler by their unique ID."""
+    if not wrestler_id:
+        return None
+    if wrestlers is None:
+        wrestlers = load_wrestlers()
+    return next((w for w in wrestlers if w.get('ID') == wrestler_id), None)
+
+def find_wrestler(identifier=None, wrestler_id=None, name=None, wrestlers=None):
+    """
+    Finds a wrestler by ID first, then by name.
+    
+    Accepts explicit `wrestler_id` and/or `name`, or a general `identifier` which
+    can be either an ID or a Name.
+    """
+    if wrestlers is None:
+        wrestlers = load_wrestlers()
+
+    target_id = wrestler_id or identifier
+    if target_id:
+        found = get_wrestler_by_id(target_id, wrestlers=wrestlers)
+        if found:
+            return found
+
+    target_name = name or identifier
+    if target_name:
+        return get_wrestler_by_name(target_name, wrestlers=wrestlers)
+
+    return None
 
 def add_wrestler(wrestler_data):
     """Adds a new wrestler to the data."""
@@ -79,6 +113,9 @@ def update_wrestler(original_name, updated_data):
     if index_to_update != -1:
         if original_name != updated_data.get('Name') and any(w.get('Name') == updated_data.get('Name') for w in wrestlers):
             return False
+        existing_wrestler = wrestlers[index_to_update]
+        if 'ID' in existing_wrestler and 'ID' not in updated_data:
+            updated_data['ID'] = existing_wrestler['ID']
         wrestlers[index_to_update] = updated_data
         save_wrestlers(wrestlers)
         return True

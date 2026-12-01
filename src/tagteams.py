@@ -68,9 +68,43 @@ def save_tagteams(tagteams_list):
     with open(filepath, 'w', encoding='utf-8') as f:
         json.dump(tagteams_to_save, f, indent=4)
 
-def get_tagteam_by_name(name):
+def get_tagteam_by_name(name, tagteams=None):
     """Retrieves a single tag-team by its name."""
-    return next((tt for tt in load_tagteams() if tt['Name'] == name), None)
+    if not name:
+        return None
+    if tagteams is None:
+        tagteams = load_tagteams()
+    return next((tt for tt in tagteams if tt.get('Name') == name), None)
+
+def get_tagteam_by_id(team_id, tagteams=None):
+    """Retrieves a single tag-team by its unique ID."""
+    if not team_id:
+        return None
+    if tagteams is None:
+        tagteams = load_tagteams()
+    return next((tt for tt in tagteams if tt.get('ID') == team_id), None)
+
+def find_tagteam(identifier=None, team_id=None, name=None, tagteams=None):
+    """
+    Finds a tag team by ID first, then by name.
+    
+    Accepts explicit `team_id` and/or `name`, or a general `identifier` which
+    can be either an ID or a Name.
+    """
+    if tagteams is None:
+        tagteams = load_tagteams()
+
+    target_id = team_id or identifier
+    if target_id:
+        found = get_tagteam_by_id(target_id, tagteams=tagteams)
+        if found:
+            return found
+
+    target_name = name or identifier
+    if target_name:
+        return get_tagteam_by_name(target_name, tagteams=tagteams)
+
+    return None
 
 def add_tagteam(tagteam_data):
     """Adds a new tag-team to the list."""
@@ -83,6 +117,8 @@ def update_tagteam(original_name, updated_data):
     tagteams = load_tagteams()
     for i, tt in enumerate(tagteams):
         if tt['Name'] == original_name:
+            if 'ID' in tt and 'ID' not in updated_data:
+                updated_data['ID'] = tt['ID']
             tagteams[i] = updated_data
             break
     save_tagteams(tagteams)
