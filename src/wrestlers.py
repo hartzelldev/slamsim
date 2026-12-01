@@ -158,7 +158,8 @@ def update_wrestler_record(wrestler_name, match_class, result, delta=1):
                     current = 0
                 wrestler[field] = str(max(0, current + delta))
             break
-    if wrestler_found: save_wrestlers(all_wrestlers)
+    if wrestler_found:
+        save_wrestlers(all_wrestlers)
     return wrestler_found
 
 def update_wrestler_team_affiliation(wrestler_name, team_name):
