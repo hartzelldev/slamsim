@@ -50,15 +50,18 @@ def load_tagteams():
     return tagteams
 
 def save_tagteams(tagteams_list):
-    """Saves tag-team data to the JSON file, ensuring 'Members' is a '|' separated string."""
+    """Saves tag-team data to the JSON file, ensuring 'Members' is a '|' separated string and IDs exist."""
     filepath = _get_tagteams_file_path()
     
-    # Create a copy to modify before saving, so the original list in memory isn't altered
-    # if it's being used elsewhere in the current execution context.
     tagteams_to_save = []
     for team in tagteams_list:
         team_copy = team.copy()
         
+        if not team_copy.get('ID'):
+            new_id = generate_tagteam_id(team_copy.get('Name'), tagteams=tagteams_list)
+            team_copy['ID'] = new_id
+            team['ID'] = new_id
+
         # Convert 'Members', 'Moves', and 'Awards' lists back to pipe-separated strings for saving
         for field in ['Members', 'Moves', 'Awards']:
             data = team_copy.get(field)
@@ -95,12 +98,12 @@ def generate_tagteam_id(name, tagteams=None):
             return new_id
 
 def get_tagteam_by_name(name, tagteams=None):
-    """Retrieves a single tag-team by its name."""
+    """Retrieves a single tag-team by its name (or ID as fallback)."""
     if not name:
         return None
     if tagteams is None:
         tagteams = load_tagteams()
-    return next((tt for tt in tagteams if tt.get('Name') == name), None)
+    return next((tt for tt in tagteams if tt.get('Name') == name or tt.get('ID') == name), None)
 
 def get_tagteam_by_id(team_id, tagteams=None):
     """Retrieves a single tag-team by its unique ID."""
@@ -134,27 +137,53 @@ def find_tagteam(identifier=None, team_id=None, name=None, tagteams=None):
 
 def add_tagteam(tagteam_data):
     """Adds a new tag-team to the list."""
+    if not tagteam_data:
+        return
     tagteams = load_tagteams()
     if 'ID' not in tagteam_data or not tagteam_data['ID']:
         tagteam_data['ID'] = generate_tagteam_id(tagteam_data.get('Name'), tagteams=tagteams)
+    if any((tt.get('ID') and tt.get('ID') == tagteam_data.get('ID')) or (tt.get('Name') and tt.get('Name') == tagteam_data.get('Name')) for tt in tagteams):
+        return
     tagteams.append(tagteam_data)
     save_tagteams(tagteams)
 
-def update_tagteam(original_name, updated_data):
-    """Updates an existing tag-team's data."""
+def update_tagteam(original_identifier, updated_data):
+    """Updates an existing tag-team's data by ID or name."""
+    if not original_identifier or not updated_data:
+        return
     tagteams = load_tagteams()
-    for i, tt in enumerate(tagteams):
-        if tt.get('Name') == original_name or tt.get('ID') == original_name:
-            if 'ID' in tt and 'ID' not in updated_data:
-                updated_data['ID'] = tt['ID']
-            tagteams[i] = updated_data
-            break
+    target = find_tagteam(identifier=original_identifier, tagteams=tagteams)
+    if not target:
+        return
+    index_to_update = tagteams.index(target)
+
+    new_name = updated_data.get('Name')
+    if new_name and new_name != target.get('Name'):
+        if any(tt.get('Name') == new_name for i, tt in enumerate(tagteams) if i != index_to_update):
+            return
+
+    if target.get('ID') and not updated_data.get('ID'):
+        updated_data['ID'] = target['ID']
+    elif not updated_data.get('ID'):
+        updated_data['ID'] = generate_tagteam_id(updated_data.get('Name', ''), tagteams=tagteams)
+
+    tagteams[index_to_update] = updated_data
     save_tagteams(tagteams)
 
-def delete_tagteam(name):
-    """Deletes a tag-team by its name or ID."""
-    tagteams = [tt for tt in load_tagteams() if tt.get('Name') != name and tt.get('ID') != name]
-    save_tagteams(tagteams)
+def delete_tagteam(identifier):
+    """Deletes a tag-team by its ID or name."""
+    if not identifier:
+        return
+    tagteams = load_tagteams()
+    target = find_tagteam(identifier=identifier, tagteams=tagteams)
+    if not target:
+        return
+    tagteams_after = [
+        tt for tt in tagteams
+        if tt.get('ID') != target.get('ID') and tt.get('Name') != target.get('Name')
+    ]
+    if len(tagteams_after) < len(tagteams):
+        save_tagteams(tagteams_after)
 
 def get_wrestler_names():
     """Returns a list of all wrestler names."""
@@ -213,27 +242,26 @@ def get_active_members_status(member_names):
                 return False
     return True
 
-def update_tagteam_record(team_name, result, delta=1):
+def update_tagteam_record(team_identifier, result, delta=1):
     """
     Updates a tag team's win/loss/draw record.
     Use delta=-1 to reverse a previously applied result. Stats never go below 0.
     """
+    if not team_identifier:
+        return False
     field = {'Win': 'Wins', 'Loss': 'Losses', 'Draw': 'Draws'}.get(result)
     all_tagteams = load_tagteams()
-    team_found = False
-    for team in all_tagteams:
-        if team.get('Name') == team_name or team.get('ID') == team_name:
-            team_found = True
-            if field:
-                try:
-                    current = int(team.get(field, 0) or 0)
-                except (TypeError, ValueError):
-                    current = 0
-                team[field] = str(max(0, current + delta))
-            break
-    if team_found:
+    team = find_tagteam(identifier=team_identifier, tagteams=all_tagteams)
+    if team:
+        if field:
+            try:
+                current = int(team.get(field, 0) or 0)
+            except (TypeError, ValueError):
+                current = 0
+            team[field] = str(max(0, current + delta))
         save_tagteams(all_tagteams)
-    return team_found
+        return True
+    return False
 
 def reset_all_tagteam_records():
     """Sets all win/loss/draw records for every tag team to 0."""

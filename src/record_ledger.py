@@ -1,8 +1,8 @@
 import json
 import os
 
-from .wrestlers import update_wrestler_record
-from .tagteams import update_tagteam_record
+from .wrestlers import update_wrestler_record, find_wrestler
+from .tagteams import update_tagteam_record, find_tagteam
 
 EVENTS_DATA_DIR = os.path.join('data', 'events')
 RECORDABLE_RESULTS = ('Win', 'Loss', 'Draw')
@@ -59,33 +59,49 @@ def delete_ledger(event_slug):
         os.remove(file_path)
 
 
-def record_wrestler_result(event_slug, ledger, wrestler_name, match_class, result):
+def record_wrestler_result(event_slug, ledger, wrestler_identifier, match_class, result):
     """
     Applies a win/loss/draw to a wrestler's record and logs it in the ledger
     so it can be reversed later. Returns True if a record was applied.
     """
-    if result not in RECORDABLE_RESULTS:
+    if result not in RECORDABLE_RESULTS or not wrestler_identifier:
         return False
-    if update_wrestler_record(wrestler_name, match_class, result):
-        ledger['wrestlers'].append({
-            'name': wrestler_name,
+    wrestler = find_wrestler(identifier=wrestler_identifier)
+    target_id = wrestler.get('ID') if wrestler else None
+    target_name = wrestler.get('Name') if wrestler else str(wrestler_identifier)
+
+    lookup_key = target_id or target_name
+    if update_wrestler_record(lookup_key, match_class, result):
+        entry = {
+            'name': target_name,
             'match_class': match_class,
             'result': result,
-        })
+        }
+        if target_id:
+            entry['id'] = target_id
+        ledger['wrestlers'].append(entry)
         save_ledger(event_slug, ledger)
         return True
     return False
 
 
-def record_team_result(event_slug, ledger, team_name, result):
+def record_team_result(event_slug, ledger, team_identifier, result):
     """
     Applies a win/loss/draw to a tag team's record and logs it in the ledger
     so it can be reversed later. Returns True if a record was applied.
     """
-    if result not in RECORDABLE_RESULTS:
+    if result not in RECORDABLE_RESULTS or not team_identifier:
         return False
-    if update_tagteam_record(team_name, result):
-        ledger['tagteams'].append({'name': team_name, 'result': result})
+    team = find_tagteam(identifier=team_identifier)
+    target_id = team.get('ID') if team else None
+    target_name = team.get('Name') if team else str(team_identifier)
+
+    lookup_key = target_id or target_name
+    if update_tagteam_record(lookup_key, result):
+        entry = {'name': target_name, 'result': result}
+        if target_id:
+            entry['id'] = target_id
+        ledger['tagteams'].append(entry)
         save_ledger(event_slug, ledger)
         return True
     return False
@@ -97,9 +113,13 @@ def reverse_ledger(ledger):
     Championship match IDs are left untouched because title changes cannot be reversed.
     """
     for entry in ledger.get('wrestlers', []):
-        update_wrestler_record(entry['name'], entry['match_class'], entry['result'], delta=-1)
+        identifier = entry.get('id') or entry.get('name')
+        if identifier:
+            update_wrestler_record(identifier, entry['match_class'], entry['result'], delta=-1)
     for entry in ledger.get('tagteams', []):
-        update_tagteam_record(entry['name'], entry['result'], delta=-1)
+        identifier = entry.get('id') or entry.get('name')
+        if identifier:
+            update_tagteam_record(identifier, entry['result'], delta=-1)
     ledger['wrestlers'] = []
     ledger['tagteams'] = []
     return ledger
