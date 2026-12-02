@@ -1,0 +1,349 @@
+# SlamSim! Name Lookup & Persistence Audit Report
+
+## Summary Count by File
+- `routes/wrestlers.py`: 9 matches
+- `src/belts.py`: 7 matches
+- `src/record_ledger.py`: 6 matches
+- `src/segments.py`: 14 matches
+- `src/tagteams.py`: 8 matches
+- `src/wrestlers.py`: 8 matches
+
+Total Matches Identified: 52
+
+---
+
+## Detailed Findings
+
+### File: routes/wrestlers.py (9 matches)
+
+1. **Line 40**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `all_wrestlers = sorted(load_wrestlers(), key=lambda w: w.get('Name', ''))`
+   - **Risk Level:** Low
+
+2. **Line 73**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** route/form/JSON serialization
+   - **Exact Expression:** `@wrestlers_bp.route('/edit/<string:wrestler_name>', methods=['GET', 'POST'])`
+   - **Risk Level:** HIGH RISK (URL routes use raw wrestler name instead of wrestler ID; broken URLs if name contains spaces/special characters or if name changes)
+
+3. **Line 76**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `wrestler = get_wrestler_by_name(wrestler_name)`
+   - **Risk Level:** HIGH RISK (Fetches wrestler by name string; name changes or duplicate names break entity resolution)
+
+4. **Line 83**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** route/form/JSON serialization
+   - **Exact Expression:** `update_wrestler(wrestler_name, updated_data)`
+   - **Risk Level:** HIGH RISK (Updates record using old name as primary lookup key)
+
+5. **Line 117**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** route/form/JSON serialization
+   - **Exact Expression:** `@wrestlers_bp.route('/view/<string:wrestler_name>')`
+   - **Risk Level:** HIGH RISK (Route parameter bound to name)
+
+6. **Line 120**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `wrestler = get_wrestler_by_name(wrestler_name)`
+   - **Risk Level:** HIGH RISK (Lookup by name string for view route)
+
+7. **Line 125**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** route/form/JSON serialization
+   - **Exact Expression:** `@wrestlers_bp.route('/delete/<string:wrestler_name>', methods=['POST'])`
+   - **Risk Level:** HIGH RISK (Delete route uses name string)
+
+8. **Line 127**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `wrestler = get_wrestler_by_name(wrestler_name)`
+   - **Risk Level:** HIGH RISK (Retrieves wrestler object by name prior to deletion check)
+
+9. **Line 130**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `delete_wrestler(wrestler_name)`
+   - **Risk Level:** HIGH RISK (Deletes wrestler record using name key)
+
+---
+
+### File: src/belts.py (7 matches)
+
+1. **Line 48**
+   - **Entity Type:** Both (Belt / Championship Holder)
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `next((belt for belt in load_belts() if belt.get('Name', '').strip().lower() == normalized_belt_name), None)`
+   - **Risk Level:** Medium
+
+2. **Line 138**
+   - **Entity Type:** Both (Wrestler / Tag Team)
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `old_champion_name = belt.get('Current_Holder')`
+   - **Risk Level:** HIGH RISK (Title current holder stored in JSON as raw string name instead of ID)
+
+3. **Line 161**
+   - **Entity Type:** Both (Wrestler / Tag Team)
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `b['Current_Holder'] = winner_name`
+   - **Risk Level:** HIGH RISK (Persists new champion by name string into `belts.json`)
+
+4. **Line 166**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `if w['Name'] == old_champion_name: w['Belt'] = ''`
+   - **Risk Level:** HIGH RISK (Clears title from former champion by matching wrestler `Name` string)
+
+5. **Line 167**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `if w['Name'] == winner_name: w['Belt'] = belt['Name']`
+   - **Risk Level:** HIGH RISK (Assigns title to new champion by matching wrestler `Name` string)
+
+6. **Line 171**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `if t['Name'] == old_champion_name: t['Belt'] = ''`
+   - **Risk Level:** HIGH RISK (Clears title from former tag team champion by matching team `Name` string)
+
+7. **Line 172**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `if t['Name'] == winner_name: t['Belt'] = belt['Name']`
+   - **Risk Level:** HIGH RISK (Assigns title to new tag team champion by matching team `Name` string)
+
+---
+
+### File: src/record_ledger.py (6 matches)
+
+1. **Line 60**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** W-L-D stat update
+   - **Exact Expression:** `if update_wrestler_record(wrestler_name, match_class, result):`
+   - **Risk Level:** HIGH RISK (Updates record using wrestler name)
+
+2. **Line 62**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** match/result storage
+   - **Exact Expression:** `'name': wrestler_name,`
+   - **Risk Level:** HIGH RISK (Persists wrestler name in ledger JSON file instead of wrestler ID)
+
+3. **Line 77**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** W-L-D stat update
+   - **Exact Expression:** `if update_tagteam_record(team_name, result):`
+   - **Risk Level:** HIGH RISK (Updates team record using team name)
+
+4. **Line 78**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** match/result storage
+   - **Exact Expression:** `'name': team_name`
+   - **Risk Level:** HIGH RISK (Persists tag team name in ledger JSON file instead of team ID)
+
+5. **Line 90**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** W-L-D stat update
+   - **Exact Expression:** `update_wrestler_record(entry['name'], entry['match_class'], entry['result'], delta=-1)`
+   - **Risk Level:** HIGH RISK (Reverses win/loss record using stored name string from ledger)
+
+6. **Line 92**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** W-L-D stat update
+   - **Exact Expression:** `update_tagteam_record(entry['name'], entry['result'], delta=-1)`
+   - **Risk Level:** HIGH RISK (Reverses team win/loss record using stored name string from ledger)
+
+---
+
+### File: src/segments.py (14 matches)
+
+1. **Line 50**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** match/result storage
+   - **Exact Expression:** `wrestlers.add(participant)`
+   - **Risk Level:** HIGH RISK (Extracts participants assuming sides list contains wrestler name strings)
+
+2. **Line 60**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `team_data.get('Name'): set(_get_members_list_from_team_data(team_data))`
+   - **Risk Level:** HIGH RISK (Maps team Name to member Names for tag team resolution)
+
+3. **Line 66**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `teams.add(team_name)`
+   - **Risk Level:** HIGH RISK (Stores tag team Name strings in match participation set)
+
+4. **Line 76**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `set(_get_members_list_from_team_data(team)).issubset(side_set)`
+   - **Risk Level:** HIGH RISK (Compares member name sets to side participant name sets)
+
+5. **Line 89**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `parts.append(f"{team['Name']} ({members_str})")`
+   - **Risk Level:** Medium
+
+6. **Line 91**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `independent_wrestlers = [w for w in side if w not in wrestlers_in_teams]`
+   - **Risk Level:** HIGH RISK (Filters wrestler name strings by matching against member name strings)
+
+7. **Line 135**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `next((_get_members_list_from_team_data(t) for t in all_tagteams_data if t['Name'] == current_holder), [])`
+   - **Risk Level:** HIGH RISK (Matches champion title holder string against tag team `Name` property)
+
+8. **Line 139**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** championship/title assignment
+   - **Exact Expression:** `if current_holder in winning_side_participants:`
+   - **Risk Level:** HIGH RISK (Matches champion title holder name directly in participant name list)
+
+9. **Line 178**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** match/result storage
+   - **Exact Expression:** `if wrestler not in prepared_match_data["individual_results"]:`
+   - **Risk Level:** HIGH RISK (`individual_results` dictionary is keyed by wrestler name strings)
+
+10. **Line 190**
+    - **Entity Type:** Tag Team
+    - **Operation Type:** match/result storage
+    - **Exact Expression:** `if team not in prepared_match_data["team_results"]:`
+    - **Risk Level:** HIGH RISK (`team_results` dictionary is keyed by tag team name strings)
+
+11. **Line 216**
+    - **Entity Type:** Tag Team
+    - **Operation Type:** equality/set/dict key comparison
+    - **Exact Expression:** `team_data['Name']: _get_members_list_from_team_data(team_data)`
+    - **Risk Level:** HIGH RISK (Constructs map of team Name to member Names for result syncing)
+
+12. **Line 222**
+    - **Entity Type:** Wrestler
+    - **Operation Type:** match/result storage
+    - **Exact Expression:** `individual_results[member] = result`
+    - **Risk Level:** HIGH RISK (Writes individual results keyed by member wrestler name string)
+
+13. **Line 259**
+    - **Entity Type:** Wrestler
+    - **Operation Type:** match/result storage
+    - **Exact Expression:** `wrestler not in individual_results`
+    - **Risk Level:** HIGH RISK (Validates result completeness by checking wrestler name in `individual_results` dict)
+
+14. **Line 427**
+    - **Entity Type:** Both (Wrestler / Tag Team)
+    - **Operation Type:** route/form/JSON serialization
+    - **Exact Expression:** `segment_data['sides'] = processed_match_data['sides']`
+    - **Risk Level:** HIGH RISK (Persists match sides in segment JSON files using raw string names)
+
+---
+
+### File: src/tagteams.py (8 matches)
+
+1. **Line 113**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `next((tt for tt in tagteams if tt.get('Name') == name), None)`
+   - **Risk Level:** HIGH RISK (Primary lookup function for tag team by name string)
+
+2. **Line 140**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `return get_tagteam_by_name(target_name, tagteams=tagteams)`
+   - **Risk Level:** HIGH RISK (Fallback search returns tag team by name string lookup)
+
+3. **Line 154**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `if tt.get('Name') == original_name or tt.get('ID') == original_name:`
+   - **Risk Level:** HIGH RISK (Updates tag team using `Name` string check as fallback)
+
+4. **Line 163**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `tagteams = [tt for tt in load_tagteams() if tt.get('Name') != name and tt.get('ID') != name]`
+   - **Risk Level:** HIGH RISK (Deletes tag team using `Name` string check as fallback)
+
+5. **Line 169**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** route/form/JSON serialization
+   - **Exact Expression:** `sorted([w['Name'] for w in load_wrestlers()])`
+   - **Risk Level:** HIGH RISK (Populates dropdown choices with wrestler name strings instead of IDs)
+
+6. **Line 177**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `wrestler = find_wrestler(identifier=member_name, wrestlers=all_wrestlers)`
+   - **Risk Level:** HIGH RISK (Looks up member wrestlers by name string to calculate total tag team weight)
+
+7. **Line 210**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `wrestler = find_wrestler(identifier=member_name)`
+   - **Risk Level:** HIGH RISK (Looks up member wrestlers by name string to determine active status)
+
+8. **Line 222**
+   - **Entity Type:** Tag Team
+   - **Operation Type:** W-L-D stat update
+   - **Exact Expression:** `if team.get('Name') == team_name or team.get('ID') == team_name:`
+   - **Risk Level:** HIGH RISK (Updates win/loss/draw stats using name string as lookup fallback)
+
+---
+
+### File: src/wrestlers.py (8 matches)
+
+1. **Line 88**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `next((w for w in wrestlers if w.get('Name') == name), None)`
+   - **Risk Level:** HIGH RISK (Primary lookup function for wrestler by name string)
+
+2. **Line 115**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** lookup/search
+   - **Exact Expression:** `return get_wrestler_by_name(target_name, wrestlers=wrestlers)`
+   - **Risk Level:** HIGH RISK (Fallback search returns wrestler by name string lookup)
+
+3. **Line 122**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `any(w.get('Name') == wrestler_data.get('Name') for w in wrestlers)`
+   - **Risk Level:** HIGH RISK (Checks duplicate wrestler creation by exact name string match)
+
+4. **Line 132**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `index_to_update = next((i for i, w in enumerate(wrestlers) if w.get('Name') == original_name or w.get('ID') == original_name), -1)`
+   - **Risk Level:** HIGH RISK (Updates wrestler using `Name` string check as fallback)
+
+5. **Line 135**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `any(w.get('Name') == new_name for i, w in enumerate(wrestlers) if i != index_to_update)`
+   - **Risk Level:** HIGH RISK (Validates name conflict during update using name strings)
+
+6. **Line 147**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `wrestlers_after = [w for w in wrestlers if w.get('Name') != name and w.get('ID') != name]`
+   - **Risk Level:** HIGH RISK (Deletes wrestler using `Name` string check as fallback)
+
+7. **Line 163**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** W-L-D stat update
+   - **Exact Expression:** `if wrestler.get('Name') == wrestler_name or wrestler.get('ID') == wrestler_name:`
+   - **Risk Level:** HIGH RISK (Updates win/loss/draw stats using name string as lookup fallback)
+
+8. **Line 173**
+   - **Entity Type:** Wrestler
+   - **Operation Type:** equality/set/dict key comparison
+   - **Exact Expression:** `if wrestler.get('Name') == wrestler_name or wrestler.get('ID') == wrestler_name:`
+   - **Risk Level:** HIGH RISK (Updates team affiliation using name string as lookup fallback)
