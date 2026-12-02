@@ -1,7 +1,7 @@
 import html
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from src.tagteams import (
-    load_tagteams, get_tagteam_by_name, add_tagteam, update_tagteam, 
+    load_tagteams, get_tagteam_by_name, find_tagteam, add_tagteam, update_tagteam, 
     delete_tagteam, get_wrestler_names, get_active_members_status,
     _calculate_tagteam_weight
 )
@@ -94,7 +94,7 @@ def create_tagteam():
             flash('Tag-team Name is required.', 'danger')
         elif not request.form.get('Member1') or not request.form.get('Member2'):
             flash('At least two members are required.', 'danger')
-        elif get_tagteam_by_name(tagteam_data['Name']):
+        elif find_tagteam(identifier=tagteam_data['Name']):
             flash(f"A tag-team with the name '{tagteam_data['Name']}' already exists.", 'danger')
         else:
             add_tagteam(tagteam_data)
@@ -110,7 +110,7 @@ def create_tagteam():
 def edit_tagteam(tagteam_name):
     """Handles editing of an existing tag-team."""
     prefs = load_preferences() # Load preferences
-    tagteam = get_tagteam_by_name(tagteam_name)
+    tagteam = find_tagteam(identifier=tagteam_name)
     if not tagteam:
         flash('Tag-team not found!', 'danger')
         return redirect(url_for('tagteams.list_tagteams'))
@@ -141,15 +141,20 @@ def edit_tagteam(tagteam_name):
         updated_data["Moves"] = form_data_processed["Moves"]
         updated_data["Awards"] = form_data_processed["Awards"]
         updated_data["Hide_From_Fan_Roster"] = form_data_processed["Hide_From_Fan_Roster"]
+        if tagteam.get('ID'):
+            updated_data['ID'] = tagteam['ID']
+
+        target_identifier = tagteam.get('ID') or tagteam.get('Name') or tagteam_name
+        existing_team_with_name = find_tagteam(identifier=updated_data['Name'])
 
         if not updated_data['Name']:
             flash('Tag-team Name is required.', 'danger')
         elif not request.form.get('Member1') or not request.form.get('Member2'):
             flash('At least two members are required.', 'danger')
-        elif updated_data['Name'] != tagteam_name and get_tagteam_by_name(updated_data['Name']):
+        elif existing_team_with_name and existing_team_with_name.get('ID') != tagteam.get('ID') and existing_team_with_name.get('Name') != tagteam.get('Name'):
             flash(f"A tag-team with the name '{updated_data['Name']}' already exists.", 'danger')
         else:
-            update_tagteam(tagteam_name, updated_data)
+            update_tagteam(target_identifier, updated_data)
             
             # Sync wrestler team fields
             new_members = set(updated_data.get('Members', '').split('|'))
@@ -206,7 +211,7 @@ def edit_tagteam(tagteam_name):
 def view_tagteam(tagteam_name):
     """Displays details of a single tag-team."""
     prefs = load_preferences() # Load preferences
-    tagteam = get_tagteam_by_name(tagteam_name)
+    tagteam = find_tagteam(identifier=tagteam_name)
     if not tagteam:
         flash('Tag-team not found!', 'danger')
         return redirect(url_for('tagteams.list_tagteams'))
@@ -216,17 +221,19 @@ def view_tagteam(tagteam_name):
 @tagteams_bp.route('/delete/<string:tagteam_name>', methods=['POST'])
 def delete_tagteam_route(tagteam_name):
     """Handles deletion of a tag-team."""
-    team = get_tagteam_by_name(tagteam_name)
+    team = find_tagteam(identifier=tagteam_name)
     if team and not is_tagteam_deletable(team):
         flash('Cannot delete a tag team that has a match record.', 'danger')
         return redirect(url_for('tagteams.list_tagteams'))
 
     # Clear team affiliation from members before deleting
     if team and team.get('Members'):
-        for member_name in team['Members']: # Members is already a list
+        members_list = team['Members'] if isinstance(team['Members'], list) else team['Members'].split('|')
+        for member_name in members_list:
             if member_name: update_wrestler_team_affiliation(member_name, '')
             
-    delete_tagteam(tagteam_name)
+    target_identifier = team.get('ID') or team.get('Name') if team else tagteam_name
+    delete_tagteam(target_identifier)
     flash(f"Tag-team '{tagteam_name}' deleted successfully!", 'success')
     return redirect(url_for('tagteams.list_tagteams'))
 

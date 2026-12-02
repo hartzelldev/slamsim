@@ -3,8 +3,8 @@ import os
 import uuid
 from datetime import datetime
 from src.system import get_data_path
-from src.wrestlers import load_wrestlers, save_wrestlers
-from src.tagteams import load_tagteams, save_tagteams
+from src.wrestlers import load_wrestlers, save_wrestlers, find_wrestler
+from src.tagteams import load_tagteams, save_tagteams, find_tagteam
 
 def _get_belts_file_path():
     """Constructs the absolute path to the belts JSON file."""
@@ -163,16 +163,36 @@ def process_championship_change(belt, winner_name, event_date):
     # 4. Update the Belt field for the old and new champion
     if belt_type == 'Singles':
         if old_champion_name:
+            old_w = find_wrestler(identifier=old_champion_name, wrestlers=all_wrestlers)
+            if old_w:
+                old_w['Belt'] = ''
+            else:
+                for w in all_wrestlers:
+                    if w.get('Name') == old_champion_name or w.get('ID') == old_champion_name:
+                        w['Belt'] = ''
+        new_w = find_wrestler(identifier=winner_name, wrestlers=all_wrestlers)
+        if new_w:
+            new_w['Belt'] = belt['Name']
+        else:
             for w in all_wrestlers:
-                if w['Name'] == old_champion_name: w['Belt'] = ''
-        for w in all_wrestlers:
-            if w['Name'] == winner_name: w['Belt'] = belt['Name']
+                if w.get('Name') == winner_name or w.get('ID') == winner_name:
+                    w['Belt'] = belt['Name']
         save_wrestlers(all_wrestlers)
     elif belt_type == 'Tag-Team':
         if old_champion_name:
+            old_t = find_tagteam(identifier=old_champion_name, tagteams=all_tagteams)
+            if old_t:
+                old_t['Belt'] = ''
+            else:
+                for t in all_tagteams:
+                    if t.get('Name') == old_champion_name or t.get('ID') == old_champion_name:
+                        t['Belt'] = ''
+        new_t = find_tagteam(identifier=winner_name, tagteams=all_tagteams)
+        if new_t:
+            new_t['Belt'] = belt['Name']
+        else:
             for t in all_tagteams:
-                if t['Name'] == old_champion_name: t['Belt'] = ''
-        for t in all_tagteams:
-            if t['Name'] == winner_name: t['Belt'] = belt['Name']
+                if t.get('Name') == winner_name or t.get('ID') == winner_name:
+                    t['Belt'] = belt['Name']
         save_tagteams(all_tagteams)
 

@@ -5,8 +5,8 @@ import unicodedata
 import uuid
 
 from .prefs import load_preferences
-from .wrestlers import load_wrestlers
-from .tagteams import load_tagteams
+from .wrestlers import load_wrestlers, find_wrestler
+from .tagteams import load_tagteams, find_tagteam
 from .belts import load_belts # Added for championship logic
 
 # Base directories
@@ -151,11 +151,15 @@ def generate_match_result_display_string(match_data, all_tagteams_data, all_belt
                 if current_holder:
                     if belt.get('Holder_Type') == 'Tag-Team':
                         winning_side_members = set(winning_side_participants)
-                        team_members = set(next((_get_members_list_from_team_data(t) for t in all_tagteams_data if t['Name'] == current_holder), []))
+                        holder_team = find_tagteam(identifier=current_holder, tagteams=all_tagteams_data)
+                        team_members = set(_get_members_list_from_team_data(holder_team)) if holder_team else set()
                         if team_members and team_members.issubset(winning_side_members):
                             is_retain = True
                     else: # Singles
-                        if current_holder in winning_side_participants:
+                        holder_wrestler = find_wrestler(identifier=current_holder)
+                        holder_name = holder_wrestler.get('Name') if holder_wrestler else current_holder
+                        holder_id = holder_wrestler.get('ID') if holder_wrestler else None
+                        if holder_name in winning_side_participants or (holder_id and holder_id in winning_side_participants):
                             is_retain = True
                 
                 if is_retain:
