@@ -269,15 +269,11 @@ def _sync_team_results_to_individuals(match_results, all_tagteams_data):
 
     team_results = match_results.get("team_results", {})
     individual_results = match_results.get("individual_results", {})
-    
-    team_members_map = {
-        team_data['Name']: _get_members_list_from_team_data(team_data)
-        for team_data in all_tagteams_data if 'Name' in team_data and 'Members' in team_data
-    }
 
-    for team_name, result in team_results.items():
-        if team_name in team_members_map:
-            for member in team_members_map[team_name]:
+    for team_key, result in team_results.items():
+        team_data = find_tagteam(identifier=team_key, tagteams=all_tagteams_data)
+        if team_data:
+            for member in _get_members_list_from_team_data(team_data):
                 individual_results[member] = result
     
     match_results["individual_results"] = individual_results
@@ -342,14 +338,10 @@ def _validate_result_completeness(match_results, sides, all_wrestlers_in_match, 
                     if individual_results.get(wrestler) == "Win":
                         warnings.append(f"Wrestler '{wrestler}' on a non-winning side has result 'Win'.")
         
-        team_members_map = {
-            team_data['Name']: set(_get_members_list_from_team_data(team_data))
-            for team_data in all_tagteams_data if 'Name' in team_data and 'Members' in team_data
-        }
-        
         for team_name in all_teams_in_match:
-            if team_name in team_members_map:
-                members_of_this_team = team_members_map[team_name]
+            team_data = find_tagteam(identifier=team_name, tagteams=all_tagteams_data)
+            if team_data:
+                members_of_this_team = set(_get_members_list_from_team_data(team_data))
                 is_team_on_winning_side = members_of_this_team.issubset(winning_side_members)
                 
                 if is_team_on_winning_side:
