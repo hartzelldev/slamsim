@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
-from src.wrestlers import load_wrestlers, get_wrestler_by_name, add_wrestler, update_wrestler, delete_wrestler
+from src.wrestlers import load_wrestlers, get_wrestler_by_name, find_wrestler, add_wrestler, update_wrestler, delete_wrestler
 from src import divisions
 from src.prefs import load_preferences # Import load_preferences
 import html
@@ -76,19 +76,22 @@ def create_wrestler():
 @wrestlers_bp.route('/edit/<string:wrestler_name>', methods=['GET', 'POST'])
 def edit_wrestler(wrestler_name):
     prefs = load_preferences() # Load preferences
-    wrestler = get_wrestler_by_name(wrestler_name)
+    wrestler = find_wrestler(identifier=wrestler_name)
     if not wrestler:
         flash(f'Wrestler "{wrestler_name}" not found.', 'error')
         return redirect(url_for('wrestlers.list_wrestlers'))
     all_divisions = divisions.get_all_division_ids_and_names()
     if request.method == 'POST':
         updated_data = _get_form_data(request.form)
+        if wrestler.get('ID'):
+            updated_data['ID'] = wrestler['ID']
         # Preserve read-only fields from the original data
         for key in ['Team', 'Belt', 'Singles_Wins', 'Singles_Losses', 'Singles_Draws', 'Tag_Wins', 'Tag_Losses', 'Tag_Draws']:
             updated_data[key] = wrestler.get(key, '0')
 
+        target_identifier = wrestler.get('ID') or wrestler.get('Name') or wrestler_name
         if not updated_data.get('Name'): flash('Wrestler Name is required.', 'error')
-        elif update_wrestler(wrestler_name, updated_data):
+        elif update_wrestler(target_identifier, updated_data):
             flash(f'Wrestler "{updated_data["Name"]}" updated successfully!', 'success')
             return redirect(url_for('wrestlers.list_wrestlers'))
         else: flash(f'Failed to update wrestler "{wrestler_name}". New name might already exist.', 'error')
@@ -125,7 +128,7 @@ def edit_wrestler(wrestler_name):
 @wrestlers_bp.route('/view/<string:wrestler_name>')
 def view_wrestler(wrestler_name):
     prefs = load_preferences() # Load preferences
-    wrestler = get_wrestler_by_name(wrestler_name)
+    wrestler = find_wrestler(identifier=wrestler_name)
     if not wrestler:
         flash(f'Wrestler "{wrestler_name}" not found.', 'error')
         return redirect(url_for('wrestlers.list_wrestlers'))
@@ -134,11 +137,12 @@ def view_wrestler(wrestler_name):
 
 @wrestlers_bp.route('/delete/<string:wrestler_name>', methods=['POST'])
 def delete_wrestler_route(wrestler_name):
-    wrestler = get_wrestler_by_name(wrestler_name)
+    wrestler = find_wrestler(identifier=wrestler_name)
     if wrestler and not is_wrestler_deletable(wrestler):
         flash('Cannot delete a wrestler who has a match record.', 'danger')
         return redirect(url_for('wrestlers.list_wrestlers'))
-    if delete_wrestler(wrestler_name):
+    target_identifier = wrestler.get('ID') or wrestler.get('Name') if wrestler else wrestler_name
+    if delete_wrestler(target_identifier):
         flash(f'Wrestler "{wrestler_name}" deleted successfully!', 'success')
     else:
         flash(f'Failed to delete wrestler "{wrestler_name}".', 'error')

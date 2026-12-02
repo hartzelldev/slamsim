@@ -43,13 +43,18 @@ def load_wrestlers():
     return wrestlers
 
 def save_wrestlers(wrestlers_list):
-    """Saves wrestler data to the JSON file, ensuring list fields are '|' separated strings."""
+    """Saves wrestler data to the JSON file, ensuring list fields are '|' separated strings and IDs exist."""
     file_path = _get_wrestlers_file_path()
     
     wrestlers_to_save = []
     for wrestler in wrestlers_list:
         wrestler_copy = wrestler.copy()
         
+        if not wrestler_copy.get('ID'):
+            new_id = generate_wrestler_id(wrestler_copy.get('Name'), wrestlers=wrestlers_list)
+            wrestler_copy['ID'] = new_id
+            wrestler['ID'] = new_id
+
         # Convert 'Moves', 'Awards', and 'Salary' lists back to pipe-separated strings for saving
         for field in ['Moves', 'Awards', 'Salary']:
             data = wrestler_copy.get(field)
@@ -86,12 +91,12 @@ def generate_wrestler_id(name, wrestlers=None):
             return new_id
 
 def get_wrestler_by_name(name, wrestlers=None):
-    """Retrieves a wrestler by their unique name."""
+    """Retrieves a wrestler by their unique name (or ID as fallback)."""
     if not name:
         return None
     if wrestlers is None:
         wrestlers = load_wrestlers()
-    return next((w for w in wrestlers if w.get('Name') == name), None)
+    return next((w for w in wrestlers if w.get('Name') == name or w.get('ID') == name), None)
 
 def get_wrestler_by_id(wrestler_id, wrestlers=None):
     """Retrieves a wrestler by their unique ID."""
@@ -125,45 +130,65 @@ def find_wrestler(identifier=None, wrestler_id=None, name=None, wrestlers=None):
 
 def add_wrestler(wrestler_data):
     """Adds a new wrestler to the data."""
-    wrestlers = load_wrestlers()
-    if any(w.get('Name') == wrestler_data.get('Name') for w in wrestlers):
+    if not wrestler_data:
         return False
+    wrestlers = load_wrestlers()
     if 'ID' not in wrestler_data or not wrestler_data['ID']:
         wrestler_data['ID'] = generate_wrestler_id(wrestler_data.get('Name'), wrestlers=wrestlers)
+    if any((w.get('ID') and w.get('ID') == wrestler_data.get('ID')) or (w.get('Name') and w.get('Name') == wrestler_data.get('Name')) for w in wrestlers):
+        return False
     wrestlers.append(wrestler_data)
     save_wrestlers(wrestlers)
     return True
 
-def update_wrestler(original_name, updated_data):
-    """Updates an existing wrestler's data."""
+def update_wrestler(original_identifier, updated_data):
+    """Updates an existing wrestler's data by ID or name."""
+    if not original_identifier or not updated_data:
+        return False
     wrestlers = load_wrestlers()
-    index_to_update = next((i for i, w in enumerate(wrestlers) if w.get('Name') == original_name or w.get('ID') == original_name), -1)
-    if index_to_update != -1:
-        existing_wrestler = wrestlers[index_to_update]
-        new_name = updated_data.get('Name')
-        if new_name and new_name != existing_wrestler.get('Name') and any(w.get('Name') == new_name for i, w in enumerate(wrestlers) if i != index_to_update):
-            return False
-        if 'ID' in existing_wrestler and 'ID' not in updated_data:
-            updated_data['ID'] = existing_wrestler['ID']
-        wrestlers[index_to_update] = updated_data
-        save_wrestlers(wrestlers)
-        return True
-    return False
+    target = find_wrestler(identifier=original_identifier, wrestlers=wrestlers)
+    if not target:
+        return False
+    index_to_update = wrestlers.index(target)
 
-def delete_wrestler(name):
-    """Deletes a wrestler by their unique name or ID."""
+    new_name = updated_data.get('Name')
+    if new_name and new_name != target.get('Name'):
+        if any(w.get('Name') == new_name for i, w in enumerate(wrestlers) if i != index_to_update):
+            return False
+
+    if target.get('ID') and not updated_data.get('ID'):
+        updated_data['ID'] = target['ID']
+    elif not updated_data.get('ID'):
+        updated_data['ID'] = generate_wrestler_id(updated_data.get('Name', ''), wrestlers=wrestlers)
+
+    wrestlers[index_to_update] = updated_data
+    save_wrestlers(wrestlers)
+    return True
+
+def delete_wrestler(identifier):
+    """Deletes a wrestler by their unique ID or name."""
+    if not identifier:
+        return False
     wrestlers = load_wrestlers()
-    wrestlers_after = [w for w in wrestlers if w.get('Name') != name and w.get('ID') != name]
+    target = find_wrestler(identifier=identifier, wrestlers=wrestlers)
+    if not target:
+        return False
+    wrestlers_after = [
+        w for w in wrestlers
+        if w.get('ID') != target.get('ID') and w.get('Name') != target.get('Name')
+    ]
     if len(wrestlers_after) < len(wrestlers):
         save_wrestlers(wrestlers_after)
         return True
     return False
 
-def update_wrestler_record(wrestler_name, match_class, result, delta=1):
+def update_wrestler_record(wrestler_identifier, match_class, result, delta=1):
     """
     Updates a wrestler's win/loss/draw record for a given match type.
     Use delta=-1 to reverse a previously applied result. Stats never go below 0.
     """
+    if not wrestler_identifier:
+        return False
     result_suffixes = {'Win': 'Wins', 'Loss': 'Losses', 'Draw': 'Draws'}
     if match_class == 'singles':
         prefix = 'Singles_'
@@ -174,30 +199,28 @@ def update_wrestler_record(wrestler_name, match_class, result, delta=1):
     suffix = result_suffixes.get(result)
 
     all_wrestlers = load_wrestlers()
-    wrestler_found = False
-    for wrestler in all_wrestlers:
-        if wrestler.get('Name') == wrestler_name or wrestler.get('ID') == wrestler_name:
-            wrestler_found = True
-            if prefix and suffix:
-                field = f'{prefix}{suffix}'
-                try:
-                    current = int(wrestler.get(field, 0) or 0)
-                except (TypeError, ValueError):
-                    current = 0
-                wrestler[field] = str(max(0, current + delta))
-            break
-    if wrestler_found:
+    wrestler = find_wrestler(identifier=wrestler_identifier, wrestlers=all_wrestlers)
+    if wrestler:
+        if prefix and suffix:
+            field = f'{prefix}{suffix}'
+            try:
+                current = int(wrestler.get(field, 0) or 0)
+            except (TypeError, ValueError):
+                current = 0
+            wrestler[field] = str(max(0, current + delta))
         save_wrestlers(all_wrestlers)
-    return wrestler_found
+        return True
+    return False
 
-def update_wrestler_team_affiliation(wrestler_name, team_name):
+def update_wrestler_team_affiliation(wrestler_identifier, team_name):
     """Sets or clears a wrestler's team affiliation."""
+    if not wrestler_identifier:
+        return
     all_wrestlers = load_wrestlers()
-    for wrestler in all_wrestlers:
-        if wrestler.get('Name') == wrestler_name or wrestler.get('ID') == wrestler_name:
-            wrestler['Team'] = team_name
-            break
-    save_wrestlers(all_wrestlers)
+    wrestler = find_wrestler(identifier=wrestler_identifier, wrestlers=all_wrestlers)
+    if wrestler:
+        wrestler['Team'] = team_name
+        save_wrestlers(all_wrestlers)
 
 def reset_all_wrestler_records():
     """Sets all win/loss/draw records for every wrestler to 0."""
