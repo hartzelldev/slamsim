@@ -6,7 +6,7 @@ from src.record_ledger import (
     load_ledger, save_ledger, delete_ledger, new_ledger, reverse_ledger,
     record_wrestler_result, record_team_result
 )
-from src.tagteams import load_tagteams, update_tagteam_record, get_tagteam_by_name
+from src.tagteams import load_tagteams, update_tagteam_record, find_tagteam
 from src.belts import get_belt_by_name, process_championship_change, update_reign_in_history, load_history_for_belt
 from src.prefs import load_preferences, save_preferences # Import save_preferences
 from src.date_utils import get_current_working_date # Import the new utility
@@ -205,9 +205,10 @@ def finalize_event(event_name):
                 team_result = team_results.get(team_name)
                 if team_result:
                     record_team_result(sluggified_name, ledger, team_name, team_result)
-                    team_data = get_tagteam_by_name(team_name)
+                    team_data = find_tagteam(identifier=team_name, tagteams=all_tagteams)
                     if team_data and team_data.get('Members'):
-                        for member_name in team_data['Members']: # team_data['Members'] is already a list
+                        members_list = team_data['Members'] if isinstance(team_data['Members'], list) else team_data['Members'].split('|')
+                        for member_name in members_list:
                             if member_name in recorded_wrestlers:
                                 continue
                             record_wrestler_result(sluggified_name, ledger, member_name, 'tag', team_result)

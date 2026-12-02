@@ -9,8 +9,8 @@ from src.events import get_event_by_name, get_event_by_slug
 from src.belts import load_belts
 import os
 import litellm
-from src.wrestlers import load_wrestlers
-from src.tagteams import load_tagteams
+from src.wrestlers import load_wrestlers, find_wrestler
+from src.tagteams import load_tagteams, find_tagteam
 from src.prefs import load_preferences
 import json
 from dotenv import load_dotenv # Import load_dotenv
@@ -435,7 +435,7 @@ def ai_generate(event_slug, position):
     # Gather dossiers
     dossiers = []
     for p_name in participants:
-        wrestler = next((w for w in all_wrestlers_data if w.get('Name') == p_name), None)
+        wrestler = find_wrestler(identifier=p_name, wrestlers=all_wrestlers_data)
         if wrestler:
             dossier = {
                 "Type": "Wrestler",
@@ -457,7 +457,7 @@ def ai_generate(event_slug, position):
             }
             dossiers.append(dossier)
         else:
-            tagteam = next((t for t in all_tagteams_data if t.get('Name') == p_name), None)
+            tagteam = find_tagteam(identifier=p_name, tagteams=all_tagteams_data)
             if tagteam:
                 members_raw = tagteam.get('Members')
                 members_processed = []
