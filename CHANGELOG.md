@@ -6,7 +6,13 @@ This document tracks the major changes, new features, and bug fixes for SlamSim!
 
 ## v0.12 Beta
 
-### enhancements
+### Enhancement: Wrestler and Tag-Team IDs
+
+- Unique ID generation (`w_<slug>-<random>` for wrestlers and `t_<slug>-<random>` for tag teams) with collision checks when creating new entries.
+- ID-based lookup helpers in `src/wrestlers.py` and `src/tagteams.py` with fallback matching by name for older records or entries without an ID.
+- Refactored audited modules in `src/` and `routes/` in batches to look up, match, and persist wrestlers and tag teams by ID rather than display name alone.
+
+### Other enhancements
 - Refactored 'data/' and 'includes/' path resolution through centralized helpers in system.py to support PyInstaller builds alongside standard source execution.
 - Updated modules across 'src/' to resolve file paths consistently instead of relying on module-relative file path lookups. 
 
